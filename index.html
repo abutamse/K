@@ -4,13 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Kristallkrieg</title>
-<meta name="theme-color" content="#110d24">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{height:100%;overflow:hidden;background:#110d24;color:#fff;font-family:system-ui,sans-serif}
@@ -49,7 +42,6 @@ button:disabled{opacity:.4}
 
 <div id="menu" class="scr on">
   <h1>💎 Kristallkrieg</h1>
-  <button class="big alt" id="install" hidden>📲 App installieren / تثبيت</button>
   <p>Zerstöre die Türme deines Gegners. Der Hauptkristall gewinnt sofort!</p>
   <button class="big" data-mode="ai" data-lvl="0">🤖 Gegen KI – Leicht</button>
   <button class="big" data-mode="ai" data-lvl="1">🤖 Gegen KI – Mittel</button>
@@ -111,7 +103,7 @@ U('Glutklinge',4,780,230,1.3,5,44,12,'#f97316','round','sword',{},'Hoher Schaden
 U('Dornenritter',5,1500,200,1.4,5,38,14,'#4d7c0f','box','sword',{thorns:30},'Verletzt Angreifer mit Dornen.');
 U('Felsriese',5,2900,190,1.6,6,28,18,'#78716c','box','fist',{bld:1},'Greift nur Gebäude an.');
 U('Titan Obsidian',7,3600,420,1.8,8,26,20,'#3b0764','horn','fist',{},'Langsam, aber brutal.');
-U('Koloss Aurum',8,4800,300,1.8,8,24,22,'#d4a017','box','hammer',{splash:30},'Riesiger Tank mit Flächenschaden.');
+U('Koloss Aurum',8,4800,300,1.8,8,24,22,'#d4a017','box','hammer',{},'Riesiger Tank, trifft ein Ziel.');
 U('Hammerzwerg',4,1100,160,1.4,6,40,12,'#b45309','horn','hammer',{splash:34},'Trifft mehrere Gegner.');
 U('Wirbelaxt',4,1000,130,1.0,10,42,13,'#be123c','round','axe',{splash:38},'Dreht sich durch Horden.');
 U('Sturmreiter',4,1150,210,1.5,6,62,13,'#0891b2','horn','spear',{bld:1,jump:1},'Schnell, springt über den Fluss, nur Gebäude.');
@@ -232,6 +224,17 @@ function beep(f,d=.08,type='square',v=.04){
  const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f/2,n+d);
  g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(actx.destination);o.start(n);o.stop(n+d)}
 
+/* ---------- Upgrade ---------- */
+const UPC=[4,6,8];
+const power=l=>1+.2*l, pace=l=>1+.1*l;
+function upgrade(team){
+ const p=G.p[team],c=UPC[p.lv];
+ if(G.over||G.paused||c===undefined||p.e<c)return false;
+ p.e-=c;const f=power(p.lv+1)/power(p.lv),v=pace(p.lv+1)/pace(p.lv);p.lv++;
+ for(const e of G.ents)if(e.team===team&&!e.tw){e.h*=f;e.max*=f;e.d*=f;e.s*=v;if(e.shield){e.sh*=f;e.shield*=f}ring(e.x,e.y,e.z*2,'#ffd54a')}
+ beep(880,.3,'triangle',.1);return true;
+}
+
 /* ---------- Spielzustand ---------- */
 let G=null,mode='ai',lvl=1,decks=[[],[]];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -240,10 +243,10 @@ const randomDeck=()=>{const pick=(f,n)=>shuffle(CARDS.filter(f)).slice(0,n);
  return d.concat(shuffle(CARDS.filter(c=>!d.includes(c))).slice(0,8-d.length))};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
-function tower(team,x,y,king){return{team,x,y,king,tw:1,build:1,h:king?4200:2600,max:king?4200:2600,d:king?120:100,a:king?1:.8,r:king?125:135,z:king?28:21,air:1,shot:1,cd:0,active:!king,stunT:0,slowT:0,rageT:0}}
+function tower(team,x,y,king){return{team,x,y,king,tw:1,build:1,h:king?6500:4000,max:king?6500:4000,d:king?150:100,a:king?1:.8,r:king?125:135,z:king?28:21,air:1,shot:1,cd:0,active:!king,stunT:0,slowT:0,rageT:0}}
 function newGame(){
  G={t:180,over:false,paused:false,sudden:false,ents:[],shots:[],fx:[],zones:[],time:0,crown:[0,0],aiT:2,
-  p:decks.map(d=>{const q=shuffle(d.slice());return{e:5,hand:q.splice(0,4),queue:q,sel:-1}})};
+  p:decks.map(d=>{const q=shuffle(d.slice());return{e:5,hand:q.splice(0,4),queue:q,sel:-1,lv:0}})};
  for(const t of[0,1]){const y=v=>t===0?v:2*MID-v;
   G.ents.push(tower(t,BR[0],y(590),false),tower(t,BR[1],y(590),false),tower(t,200,y(648),true))}
  drag.clear();show(null);
@@ -252,7 +255,7 @@ function spawn(cd,team,x,y,n=cd.n){
  for(let i=0;i<n;i++){
   const off=n>1?(n>5&&cd.name==='Rekrutentrupp'?{x:(i-(n-1)/2)*38,y:0}:{x:Math.cos(i*2.4)*(6+i*3),y:Math.sin(i*2.4)*(6+i*3)}):{x:0,y:0};
   G.ents.push(Object.assign({},cd,{team,x:Math.max(12,Math.min(388,x+off.x)),y:Math.max(TOP+10,Math.min(BOT-10,y+off.y)),
-   max:cd.h,cd:.5,born:.8,stunT:0,slowT:0,rageT:0,spT:2,run:0,atk:0,lane:x<200?0:1,card:cd,sh:cd.shield||0}));
+   h:cd.h*power(G.p[team].lv),max:cd.h*power(G.p[team].lv),d:cd.d*power(G.p[team].lv),s:cd.s*pace(G.p[team].lv),shield:(cd.shield||0)*power(G.p[team].lv),cd:.5,born:.8,stunT:0,slowT:0,rageT:0,spT:2,run:0,atk:0,lane:x<200?0:1,card:cd,sh:(cd.shield||0)*power(G.p[team].lv)}));
  }
 }
 function canPlace(team,cd,x,y){
@@ -387,6 +390,7 @@ function update(dt){
 function ai(dt){
  if((G.aiT-=dt)>0)return;
  G.aiT=[2.6,1.4,.7][lvl]*(.7+Math.random()*.6);
+ if(G.p[1].e>=UPC[G.p[1].lv]+[4,2,1][lvl]&&!G.ents.some(e=>e.team===0&&!e.tw&&e.y<MID)&&upgrade(1))return;
  const p=G.p[1],ok=p.hand.map((c,i)=>({c,i})).filter(o=>o.c.c<=p.e);if(!ok.length)return;
  const foes=G.ents.filter(e=>e.team===0&&!e.tw);
  // 1. Zauber
@@ -438,7 +442,10 @@ function panel(team){
   g.font='bold 9px system-ui';g.textAlign='center';g.fillStyle='#fff';g.fillText(cname(c,team),x+CW/2,y+74,CW-8);
   if(p.e<c.c){g.fillStyle='#000a';g.fillRect(x+3,y+3+86*(p.e/c.c),CW-6,86*(1-p.e/c.c))}
   ell(g,x+12,y+13,11,11,'#19c3ff');text(c.c,x+12,y+14,13)});
- text(tr('nextCard',team),38,14,10,'#bbb');g.drawImage(icons[p.queue[0].name],12,22,52,52);
+ text(tr('nextCard',team),38,9,10,'#bbb');g.drawImage(icons[p.queue[0].name],18,15,40,40);
+ const uc=UPC[p.lv],can=uc!==undefined&&p.e>=uc;
+ box(5,57,68,44,can?'#ffd54a':'#554a8a');
+ text('⬆ '+tr('up',team),39,69,11,'#fff');text(uc===undefined?'MAX':'⚡'+uc+'  Lv '+(p.lv+1),39,88,11);
  box(8,104,W-16,15,'#0007');if(p.e>0)box(8,104,(W-16)*p.e/10,15,'#19c3ff');
  for(let i=1;i<10;i++){g.fillStyle='#0006';g.fillRect(8+(W-16)*i/10,104,2,15)}
  text('⚡ '+Math.floor(p.e),34,112,12);
@@ -472,6 +479,7 @@ function draw(){
   }else{
    ell(g,e.x,e.y+e.z*(e.fly?1.9:.9),e.z,e.z*.4,'#0005');
    g.strokeStyle=COL[e.team];g.lineWidth=2.5;g.beginPath();g.ellipse(e.x,e.y+e.z*(e.fly?1.9:.9),e.z*1.1,e.z*.45,0,0,7);g.stroke();
+   if(G.p[e.team].lv)text('★'.repeat(G.p[e.team].lv),e.x,e.y+e.z+9,9,'#ffd54a');
    if(e.born>0)g.globalAlpha=.5;
    if(e.rageT>0)ell(g,e.x,e.y,e.z*1.3,e.z*1.3,'#e879f955');
    sprite(g,e,e.x,e.y-(e.fly?8:0),e.z,e.team,e.stunT>0?0:G.time+e.max,e.atk>0);
@@ -497,7 +505,7 @@ function draw(){
  box(186,MID-15,28,30,'#000a');text('⏸',200,MID+1,16);
  const ban=G.sudden?'sudden':G.t<60&&G.t>56?'double':null;
  if(ban)for(const p of mode==='pvp'?[0,1]:[0]){g.save();g.translate(200,p?MID-38:MID+38);if(p)g.rotate(Math.PI);text(tr(ban,p),0,0,17,ban==='sudden'?'#ffd54a':'#19c3ff');g.restore()}
- if(mode==='ai')text(tr('ai')+' ('+tr('l'+lvl)+')',200,62,20);
+ if(mode==='ai')text(tr('ai')+' ('+tr('l'+lvl)+')'+(G.p[1].lv?' '+'★'.repeat(G.p[1].lv):''),200,62,20);
 }
 
 /* ---------- Eingabe ---------- */
@@ -510,6 +518,7 @@ cv.addEventListener('pointerdown',e=>{
  let team=-1,lx=x,ly=0;
  if(y>BOT){team=0;ly=y-BOT}else if(y<TOP&&mode==='pvp'){team=1;lx=W-x;ly=TOP-y}
  if(team>=0){
+  if(lx<76&&ly>=55&&ly<103){upgrade(team);return}
   if(ly<100)for(let i=0;i<4;i++)if(lx>=cardX(i)&&lx<cardX(i)+CW){G.p[team].sel=i;drag.set(e.pointerId,{team,i,x,y});try{cv.setPointerCapture(e.pointerId)}catch(_){}beep(520,.04)}
   return;
  }
@@ -524,6 +533,8 @@ cv.addEventListener('pointercancel',e=>drag.delete(e.pointerId));
 addEventListener('keydown',e=>{
  if(!G||G.over)return;
  if(e.key==='Escape'){G.paused=!G.paused;show(G.paused?'pause':null);return}
+ if(e.key==='u'){upgrade(0);return}
+ if(e.key==='6'&&mode==='pvp'){upgrade(1);return}
  let i='1234'.indexOf(e.key);if(i>=0){G.p[0].sel=i;return}
  i='7890'.indexOf(e.key);if(i>=0&&mode==='pvp')G.p[1].sel=i;
 });
@@ -535,7 +546,7 @@ const AR={
 'Dornenritter':['فارس الأشواك','يؤذي المهاجمين بأشواكه.'],
 'Felsriese':['عملاق الصخر','يهاجم المباني فقط.'],
 'Titan Obsidian':['مارد السبج','بطيء لكنه شرس.'],
-'Koloss Aurum':['عملاق الذهب','دبابة ضخمة بضرر واسع.'],
+'Koloss Aurum':['عملاق الذهب','دبابة ضخمة تضرب هدفاً واحداً.'],
 'Hammerzwerg':['قزم المطرقة','يصيب عدة أعداء.'],
 'Wirbelaxt':['فأس الدوامة','يشق الحشود بدورانه.'],
 'Sturmreiter':['فارس العاصفة','سريع، يقفز فوق النهر، للمباني فقط.'],
@@ -586,13 +597,14 @@ const AR={
 'Kampfrausch':['حماس القتال','تصبح قواتك أسرع.'],
 };
 const TX={
+up:{de:'Upgrade',ar:'ترقية'},
 title:{de:'💎 Kristallkrieg',ar:'💎 حرب الكريستال'},
 intro:{de:'Zerstöre die Türme deines Gegners. Der Hauptkristall gewinnt sofort!',ar:'دمّر أبراج خصمك. تدمير الكريستال الرئيسي يعني الفوز فوراً!'},
 ai0:{de:'🤖 Gegen KI – Leicht',ar:'🤖 ضد الكمبيوتر – سهل'},
 ai1:{de:'🤖 Gegen KI – Mittel',ar:'🤖 ضد الكمبيوتر – متوسط'},
 ai2:{de:'🤖 Gegen KI – Schwer',ar:'🤖 ضد الكمبيوتر – صعب'},
 pvp:{de:'👥 2 Spieler (ein Gerät)',ar:'👥 لاعبان (جهاز واحد)'},
-help:{de:'Karte antippen, dann aufs Feld tippen – oder einfach ziehen. Tastatur: Spieler 1 = Tasten 1–4, Spieler 2 = Tasten 7–0. Zu zweit am Handy: Gerät flach zwischen euch legen.',ar:'اضغط على البطاقة ثم على الساحة، أو اسحبها. لوحة المفاتيح: اللاعب 1 = الأزرار 1–4، اللاعب 2 = الأزرار 7–0. للعب الثنائي على الهاتف: ضعا الجهاز بينكما.'},
+help:{de:'Karte antippen, dann aufs Feld tippen – oder einfach ziehen. Tastatur: Spieler 1 = Tasten 1–4 (Upgrade U), Spieler 2 = Tasten 7–0 (Upgrade 6). Zu zweit am Handy: Gerät flach zwischen euch legen.',ar:'اضغط على البطاقة ثم على الساحة، أو اسحبها. لوحة المفاتيح: اللاعب 1 = الأزرار 1–4 (ترقية U)، اللاعب 2 = الأزرار 7–0 (ترقية 6). للعب الثنائي على الهاتف: ضعا الجهاز بينكما.'},
 rnd:{de:'🎲 Zufall',ar:'🎲 عشوائي'},
 back:{de:'Zurück',ar:'رجوع'},
 again:{de:'🔁 Revanche',ar:'🔁 إعادة المباراة'},
@@ -743,12 +755,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&!G.over
 let last=0;
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(G&&!G.over&&!G.paused)update(dt);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-let installEvt=null;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('install').hidden=false});
-addEventListener('appinstalled',()=>{$('install').hidden=true});
-$('install').onclick=async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice;installEvt=null;$('install').hidden=true};
 </script>
 </body>
 </html>
